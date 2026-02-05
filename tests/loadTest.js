@@ -26,7 +26,7 @@ export default function () {
   // Obtener un usuario aleatorio del archivo CSV
   const user = users[Math.floor(Math.random() * users.length)];
 
-  const url = 'https://fakestoreapi.com/auth/login'; // Asegúrate de reemplazar con el URL correcto de tu servicio
+  const url = 'https://fakestoreapi.com/auth/login'; //Url del servicio a testear
 
   const payload = JSON.stringify({
     username: user.username.trim(),
@@ -36,10 +36,6 @@ export default function () {
   const headers = {
     'Content-Type': 'application/json',
   };
-
-    // Imprimir el cuerpo de la solicitud antes de enviarla
-  //console.log(`Payload: ${JSON.stringify(payload).trim()}`);
-
 
   // Realizamos la petición HTTP POST
   const res = http.post(url, payload, { headers });
