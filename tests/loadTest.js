@@ -1,50 +1,71 @@
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { SharedArray } from 'k6/data';
+import http from "k6/http";
+import { check, sleep } from "k6";
+import { SharedArray } from "k6/data";
 
-// Leemos el archivo CSV y lo guardamos en una variable
-const users = new SharedArray('users', function () {
-  return open('./data/usuarios.csv') // Leemos el archivo CSV como texto
-    .split('\n') // Separamos las filas por línea
-    .slice(1) // Eliminamos la cabecera
+// Configuración por entorno
+const BASE_URL = __ENV.BASE_URL || "https://fakestoreapi.com";
+const LOGIN_PATH = __ENV.LOGIN_PATH || "/auth/login";
+
+// Status esperado (por defecto 200 )
+const EXPECTED_STATUS = Number(__ENV.EXPECTED_STATUS || 200);
+
+// Ruta del CSV
+const USERS_CSV_PATH = __ENV.USERS_CSV_PATH || "./data/usuarios.csv";
+
+const users = new SharedArray("users", function () {
+  return open(USERS_CSV_PATH)
+    .split("\n")
+    .slice(1) // sin header
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0) // evita líneas vacías
     .map((line) => {
-      const [username, passwd] = line.split(','); // Separamos cada línea por coma
-      return { username, passwd }; // Devolvemos el objeto con los datos
-    });
+      const [username, passwd] = line.split(",");
+      return {
+        username: (username || "").trim(),
+        passwd: (passwd || "").trim(),
+      };
+    })
+    .filter((u) => u.username && u.passwd); // evita usuarios inválidos
 });
 
-export let options = {
-  vus: 20, // 20 usuarios virtuales (para alcanzar los 20 TPS)
-  duration: '1m', // Duración de la prueba
+// Ramp-up / stages + thresholds
+export const options = {
+  stages: [
+    { duration: "20s", target: 5 },
+    { duration: "20s", target: 20 },
+    { duration: "20s", target: 20 },
+    { duration: "20s", target: 0 },
+  ],
   thresholds: {
-    'http_req_duration': ['p(95)<1500'], // El 95% de las peticiones deben tener un tiempo de respuesta menor a 1.5 segundos
-    'http_req_failed': ['rate<0.03'], // La tasa de error debe ser menor al 3%
+    http_req_duration: ["p(95)<1500"],
+    http_req_failed: ["rate<0.03"],
+    checks: ["rate>0.97"],
   },
 };
 
 export default function () {
-  // Obtener un usuario aleatorio del archivo CSV
-  const user = users[Math.floor(Math.random() * users.length)];
+  if (!users.length) {
+    throw new Error(
+      `No hay usuarios válidos en el CSV: ${USERS_CSV_PATH}. Revisa formato y filas vacías.`
+    );
+  }
 
-  const url = 'https://fakestoreapi.com/auth/login'; //Url del servicio a testear
+  const user = users[Math.floor(Math.random() * users.length)];
+  const url = `${BASE_URL}${LOGIN_PATH}`;
 
   const payload = JSON.stringify({
-    username: user.username.trim(),
-    password: user.passwd.trim(),
+    username: user.username,
+    password: user.passwd,
   });
 
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+  const res = http.post(url, payload, {
+    headers: { "Content-Type": "application/json" },
+  });
 
-  // Realizamos la petición HTTP POST
-  const res = http.post(url, payload, { headers });
-
-  // Verificamos que el status de la respuesta sea 201 Creado
+  // Check alineado al status real esperado (por defecto 200)
   check(res, {
-    'is status 201': (r) => r.status === 201,
+    [`status is ${EXPECTED_STATUS}`]: (r) => r.status === EXPECTED_STATUS,
   });
 
-  // Hacemos una pausa entre peticiones (simula el comportamiento del usuario real)
-  sleep(1); // Sleep por 1 segundo para simular un intervalo real entre las solicitudes
+  sleep(1);
 }

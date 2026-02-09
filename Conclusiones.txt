@@ -1,3 +1,6 @@
 TPS: Un número alto de TPS indica que el sistema puede manejar solicitudes rápidamente.
 Tiempos de respuesta: Es importante que el tiempo de respuesta esté por debajo de un umbral aceptable, por ejemplo, que el 95% de las respuestas estén por debajo de 1.5 segundos.
 Tasa de errores: Mantener la tasa de errores por debajo del 3% es un buen indicador de que el sistema está funcionando de manera eficiente y sin errores.
+
+Para el endpoint https://fakestoreapi.com/auth/login, el estado que debe validarse es 201 Created, ya que el servicio devuelve explícitamente este código al generar el token de autenticación.
+El check se alinea al comportamiento real del API, evitando falsos negativos en la prueba de carga y asegurando que los resultados reflejen correctamente la estabilidad y el rendimiento del servicio bajo concurrencia.
